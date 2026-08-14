@@ -1,0 +1,5 @@
+target/
+.tmp/
+data/
+*.log
+!.mvn/wrapper/maven-wrapper.jar
