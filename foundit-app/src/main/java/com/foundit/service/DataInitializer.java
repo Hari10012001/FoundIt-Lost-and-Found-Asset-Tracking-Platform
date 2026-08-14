@@ -4,6 +4,7 @@ import com.foundit.entity.*;
 import com.foundit.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -18,6 +19,7 @@ public class DataInitializer implements CommandLineRunner {
     private final FoundItemRepository foundItemRepository;
     private final ClaimRepository claimRepository;
     private final AuthService authService;
+    private final Environment environment;
 
     @Override
     public void run(String... args) {
@@ -30,8 +32,10 @@ public class DataInitializer implements CommandLineRunner {
         Category personal = categoryRepository.save(Category.builder().name("Personal").description("Wallets and bottles").active(true).build());
         Category academic = categoryRepository.save(Category.builder().name("Academic").description("Books and calculators").active(true).build());
 
-        User admin = authService.register(new com.foundit.dto.RegisterRequest("Admin Officer", "admin@foundit.local", null, "admin123", "ADMIN"));
-        User user = authService.register(new com.foundit.dto.RegisterRequest("Harish Kumar", "harish@foundit.local", "+91 98765 43210", "password123", "USER"));
+        String adminPassword = environment.getRequiredProperty("FOUNDIT_SEED_ADMIN_PASSWORD");
+        String userPassword = environment.getRequiredProperty("FOUNDIT_SEED_USER_PASSWORD");
+        User admin = authService.register(new com.foundit.dto.RegisterRequest("Admin Officer", "admin@foundit.local", null, adminPassword, "ADMIN"));
+        User user = authService.register(new com.foundit.dto.RegisterRequest("Harish Kumar", "harish@foundit.local", "+91 98765 43210", userPassword, "USER"));
 
         LostItem lost1 = lostItemRepository.save(LostItem.builder()
                 .owner(user)

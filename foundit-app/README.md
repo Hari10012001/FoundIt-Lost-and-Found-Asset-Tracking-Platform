@@ -96,7 +96,7 @@ Read-only item listings are public. Creating reports and claims requires a sessi
 
 - There is no formal committed automated test suite; browser and API verification was executed as controlled QA.
 - Some dashboard/admin presentation data remains UI demo data rather than being fully derived from every backend endpoint.
-- `DataInitializer` provides development seed accounts, including a demo admin password; replace or disable it before any non-demo deployment.
+- `DataInitializer` only runs for an empty database and requires `FOUNDIT_SEED_ADMIN_PASSWORD` and `FOUNDIT_SEED_USER_PASSWORD` environment variables when seed accounts are needed.
 - File uploads are presentational only; files are not persisted.
 
 ## Screenshots

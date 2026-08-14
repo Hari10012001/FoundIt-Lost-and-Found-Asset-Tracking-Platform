@@ -543,7 +543,6 @@ function authPage(mode) {
                   </div>
                 ` : ""}
                 <button class="btn btn-primary w-100" type="submit" data-testid="auth-submit">${isLogin ? "Login as User" : "Create Demo Account"}</button>
-                ${isLogin ? `<button class="btn btn-outline-primary w-100 mt-2" type="button" data-action="admin-login" data-testid="admin-login">Login as Admin</button>` : ""}
               </form>
               <div class="soft-divider"></div>
               <p class="mb-0 small text-muted">${isLogin ? `New to FoundIt? <a href="#register">Create an account</a>` : `Already registered? <a href="#login">Login</a>`}</p>
@@ -1304,21 +1303,6 @@ function handleActions(event) {
 
   if (action === "show-success") {
     showToast("Demo success state", "The UI confirms the action and keeps the user on the current workflow.", "success");
-  }
-
-  if (action === "admin-login") {
-    event.preventDefault();
-    const email = "admin@foundit.local";
-    const password = "admin123";
-    apiJson("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password })
-    }).then(async () => {
-      await loadPersistedItems();
-      showToast("Admin session", "Admin dashboard opened.", "info");
-      state.role = "admin";
-      navigate("admin-dashboard");
-    }).catch(error => showToast("Login failed", error.message, "error"));
   }
 
   if (action === "submit-report") {
