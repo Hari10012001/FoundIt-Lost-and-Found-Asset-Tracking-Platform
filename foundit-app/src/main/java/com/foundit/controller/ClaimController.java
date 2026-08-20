@@ -16,8 +16,8 @@ public class ClaimController {
     private final ClaimService claimService;
 
     @GetMapping("/api/claims/{id}")
-    public ClaimResponse claimById(@PathVariable Long id) {
-        return claimService.claimResponseById(id);
+    public ClaimResponse claimById(@PathVariable Long id, @SessionAttribute("AUTH_USER_ID") Long userId) {
+        return claimService.claimResponseByIdForUser(id, userId);
     }
 
     @PostMapping("/api/claims")

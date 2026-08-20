@@ -7,6 +7,7 @@ import com.foundit.entity.Category;
 import com.foundit.entity.FoundItem;
 import com.foundit.entity.LostItem;
 import com.foundit.entity.User;
+import com.foundit.entity.Role;
 import com.foundit.repository.CategoryRepository;
 import com.foundit.repository.FoundItemRepository;
 import com.foundit.repository.LostItemRepository;
@@ -92,8 +93,9 @@ public class ItemService {
     }
 
     @Transactional
-    public LostItem updateLost(Long id, ItemRequest request) {
+    public LostItem updateLost(Long id, ItemRequest request, Long actorId) {
         LostItem item = lostById(id);
+        requireOwnerOrAdmin(item.getOwner().getId(), actorId);
         Category category = categoryRepository.findById(request.categoryId()).orElseThrow();
         item.setCategory(category);
         item.setTitle(request.title());
@@ -107,8 +109,9 @@ public class ItemService {
     }
 
     @Transactional
-    public FoundItem updateFound(Long id, ItemRequest request) {
+    public FoundItem updateFound(Long id, ItemRequest request, Long actorId) {
         FoundItem item = foundById(id);
+        requireOwnerOrAdmin(item.getOwner().getId(), actorId);
         Category category = categoryRepository.findById(request.categoryId()).orElseThrow();
         item.setCategory(category);
         item.setTitle(request.title());
@@ -122,13 +125,24 @@ public class ItemService {
     }
 
     @Transactional
-    public void deleteLost(Long id) {
-        lostItemRepository.delete(lostById(id));
+    public void deleteLost(Long id, Long actorId) {
+        LostItem item = lostById(id);
+        requireOwnerOrAdmin(item.getOwner().getId(), actorId);
+        lostItemRepository.delete(item);
     }
 
     @Transactional
-    public void deleteFound(Long id) {
-        foundItemRepository.delete(foundById(id));
+    public void deleteFound(Long id, Long actorId) {
+        FoundItem item = foundById(id);
+        requireOwnerOrAdmin(item.getOwner().getId(), actorId);
+        foundItemRepository.delete(item);
+    }
+
+    private void requireOwnerOrAdmin(Long ownerId, Long actorId) {
+        User actor = userRepository.findById(actorId).orElseThrow();
+        if (!ownerId.equals(actorId) && actor.getRole() != Role.ADMIN) {
+            throw new org.springframework.security.access.AccessDeniedException("You cannot modify this item");
+        }
     }
 
     public LostItemResponse toLostResponse(LostItem item) {

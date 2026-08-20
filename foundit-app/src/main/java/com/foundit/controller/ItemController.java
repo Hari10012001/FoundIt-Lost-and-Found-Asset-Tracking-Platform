@@ -28,22 +28,22 @@ public class ItemController {
     }
 
     @PutMapping("/api/lost-items/{id}")
-    public LostItemResponse updateLost(@PathVariable Long id, @Valid @RequestBody ItemRequest request) {
-        return itemService.toLostResponse(itemService.updateLost(id, request));
+    public LostItemResponse updateLost(@PathVariable Long id, @SessionAttribute("AUTH_USER_ID") Long userId, @Valid @RequestBody ItemRequest request) {
+        return itemService.toLostResponse(itemService.updateLost(id, request, userId));
     }
 
     @PutMapping("/api/found-items/{id}")
-    public FoundItemResponse updateFound(@PathVariable Long id, @Valid @RequestBody ItemRequest request) {
-        return itemService.toFoundResponse(itemService.updateFound(id, request));
+    public FoundItemResponse updateFound(@PathVariable Long id, @SessionAttribute("AUTH_USER_ID") Long userId, @Valid @RequestBody ItemRequest request) {
+        return itemService.toFoundResponse(itemService.updateFound(id, request, userId));
     }
 
     @DeleteMapping("/api/lost-items/{id}")
-    public void deleteLost(@PathVariable Long id) {
-        itemService.deleteLost(id);
+    public void deleteLost(@PathVariable Long id, @SessionAttribute("AUTH_USER_ID") Long userId) {
+        itemService.deleteLost(id, userId);
     }
 
     @DeleteMapping("/api/found-items/{id}")
-    public void deleteFound(@PathVariable Long id) {
-        itemService.deleteFound(id);
+    public void deleteFound(@PathVariable Long id, @SessionAttribute("AUTH_USER_ID") Long userId) {
+        itemService.deleteFound(id, userId);
     }
 }
