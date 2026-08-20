@@ -9,7 +9,9 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -19,20 +21,26 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
-    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
-        User user = authService.register(request);
+        User user = authService.register(new RegisterRequest(
+                request.fullName(), request.email(), request.phone(), request.password(), "USER"
+        ));
         return ResponseEntity.ok(toPublicUser(user));
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody AuthRequest request, HttpServletRequest servletRequest) {
-        User user = authService.requireExisting(request.email());
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        try {
+            authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password())
+            );
+        } catch (AuthenticationException ex) {
             return ResponseEntity.status(401).body(Map.of("message", "Invalid credentials"));
         }
+        User user = authService.requireExisting(request.email());
         HttpSession existingSession = servletRequest.getSession(false);
         if (existingSession != null) {
             existingSession.invalidate();

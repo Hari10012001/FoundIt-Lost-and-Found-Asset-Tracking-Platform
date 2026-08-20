@@ -1375,11 +1375,11 @@ function handleFormSubmit(event) {
     apiJson("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password })
-    }).then(async () => {
+    }).then(async (authenticatedUser) => {
       await loadPersistedItems();
       showToast("Logged in", "Your session is active.", "success");
-      state.role = "user";
-      navigate("dashboard");
+      state.role = authenticatedUser.role === "ADMIN" ? "admin" : "user";
+      navigate(state.role === "admin" ? "admin-dashboard" : "dashboard");
     }).catch(error => showToast("Login failed", error.message, "error"));
   }
 
