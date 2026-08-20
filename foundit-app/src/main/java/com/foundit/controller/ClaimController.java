@@ -33,6 +33,11 @@ public class ClaimController {
         return claimService.claimResponsesForUser(userId);
     }
 
+    @GetMapping("/api/admin/claims")
+    public List<ClaimResponse> adminClaims() {
+        return claimService.allClaimResponses();
+    }
+
     @PutMapping("/api/admin/claims/{id}/status")
     public ClaimResponse update(@PathVariable Long id, @Valid @RequestBody StatusUpdateRequest request) {
         return claimService.toClaimResponse(claimService.updateStatus(id, request));

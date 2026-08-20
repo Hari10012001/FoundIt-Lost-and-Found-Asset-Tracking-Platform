@@ -156,7 +156,7 @@ async function loadPersistedItems() {
   }
 }
 
-const claims = [
+let claims = [
   {
     id: 301,
     itemId: 1,
@@ -202,6 +202,26 @@ const claims = [
     priority: "Normal"
   }
 ];
+
+function toClaimItem(claim) {
+  const item = items.find(entry => entry.id === Number(claim.itemId) && entry.type.toUpperCase() === String(claim.itemType).toUpperCase());
+  return {
+    id: claim.id,
+    itemId: claim.itemId,
+    item: item?.name || `${claim.itemType} item #${claim.itemId}`,
+    claimant: claim.claimantName,
+    email: claim.claimantEmail,
+    status: claim.status,
+    submitted: claim.createdAt ? String(claim.createdAt).slice(0, 10) : "",
+    proof: claim.proofText,
+    priority: "Normal"
+  };
+}
+
+async function loadPersistedClaims(admin = false) {
+  const persistedClaims = await apiJson(admin ? "/api/admin/claims" : "/api/claims");
+  claims = persistedClaims.map(toClaimItem);
+}
 
 const users = [
   { id: 1, name: "Harish Kumar", email: "harish@student.edu", role: "User", status: "Active", joined: "2026-07-28", reports: 4 },
@@ -1377,6 +1397,7 @@ function handleFormSubmit(event) {
       body: JSON.stringify({ email, password })
     }).then(async (authenticatedUser) => {
       await loadPersistedItems();
+      await loadPersistedClaims(authenticatedUser.role === "ADMIN");
       showToast("Logged in", "Your session is active.", "success");
       state.role = authenticatedUser.role === "ADMIN" ? "admin" : "user";
       navigate(state.role === "admin" ? "admin-dashboard" : "dashboard");
