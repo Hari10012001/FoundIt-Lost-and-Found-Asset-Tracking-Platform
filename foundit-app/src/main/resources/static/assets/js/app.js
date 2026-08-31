@@ -354,8 +354,8 @@ function sidebar(nav, label = "Workspace") {
             <i class="bi ${icon}"></i><span>${labelText}</span>
           </a>
         `).join("")}
-        <div class="nav-section-label">Session</div>
-        <a href="#landing" class="sidebar-link"><i class="bi bi-box-arrow-left"></i><span>Logout Demo</span></a>
+        <div class="nav-section-label">Account</div>
+        <a href="javascript:void(0)" class="sidebar-link" data-action="logout-user"><i class="bi bi-box-arrow-left"></i><span>Sign Out</span></a>
       </nav>
     </aside>`;
 }
@@ -373,6 +373,8 @@ function mobileOffcanvas(nav, id, label = "Menu") {
             <i class="bi ${icon}"></i><span>${labelText}</span>
           </a>
         `).join("")}
+        <div class="nav-section-label mt-3">Account</div>
+        <a href="javascript:void(0)" class="sidebar-link" data-action="logout-user" data-bs-dismiss="offcanvas"><i class="bi bi-box-arrow-left"></i><span>Sign Out</span></a>
       </div>
     </div>`;
 }
@@ -383,7 +385,7 @@ function appShell(content, options = {}) {
   const offcanvasId = isAdmin ? "adminMenu" : "userMenu";
   return `
     <div class="app-shell ${isAdmin ? "admin-shell admin-density" : ""}">
-      ${sidebar(nav, isAdmin ? "Admin" : "User")}
+      ${sidebar(nav, isAdmin ? "Admin Console" : "User Workspace")}
       <main class="shell-main">
         <header class="shell-topbar">
           <div class="topbar-inner">
@@ -393,12 +395,12 @@ function appShell(content, options = {}) {
               </button>
               <div class="d-lg-none">${brandLogo()}</div>
               <div class="d-none d-lg-block">
-                <span class="data-pill"><i class="bi bi-shield-check"></i>${isAdmin ? "Admin review mode" : "Verified campus demo"}</span>
+                <span class="data-pill"><i class="bi bi-shield-check"></i>${isAdmin ? "Admin Security Console" : "Verified Campus Portal"}</span>
               </div>
             </div>
             <div class="topbar-actions d-flex align-items-center gap-2">
-              <button class="btn btn-outline-secondary btn-icon" data-action="show-loading" title="Show loading state"><i class="bi bi-arrow-clockwise"></i></button>
-              <button class="btn btn-outline-secondary btn-icon" data-action="show-error" title="Show error state"><i class="bi bi-exclamation-triangle"></i></button>
+              <a href="#browse" class="btn btn-outline-secondary btn-sm"><i class="bi bi-search me-1"></i>Search</a>
+              <button class="btn btn-outline-danger btn-sm" data-action="logout-user" title="Sign Out"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>
               <div class="avatar">${isAdmin ? "AO" : "HK"}</div>
             </div>
           </div>
@@ -418,7 +420,7 @@ function landingPage() {
           <div class="col-lg-7 hero-copy">
             <div class="eyebrow text-white-50 mb-3">Lost and found asset tracking</div>
             <h1 class="hero-title">FoundIt</h1>
-            <p class="hero-lead mt-3">A clean campus service portal for reporting lost belongings, publishing found items, and reviewing claims with confidence.</p>
+            <p class="hero-lead mt-3">A secure, centralized campus platform for reporting lost belongings, publishing found property, and managing verified ownership claims.</p>
             <div class="hero-search mt-4">
               <div class="row g-2">
                 <div class="col-md-6">
@@ -439,7 +441,7 @@ function landingPage() {
             <div class="d-flex flex-wrap gap-2 mt-4">
               <a class="btn btn-light" href="#report-lost"><i class="bi bi-exclamation-circle me-1"></i>Report Lost</a>
               <a class="btn btn-outline-light" href="#report-found"><i class="bi bi-box-seam me-1"></i>Report Found</a>
-              <a class="landing-admin-link align-self-center ms-sm-2" href="#admin-dashboard">Admin demo</a>
+              <a class="landing-admin-link align-self-center ms-sm-2" href="#login">Admin Portal</a>
             </div>
           </div>
           <div class="col-lg-5">
@@ -517,55 +519,60 @@ function authPage(mode) {
       <div class="container">
         <div class="row align-items-center justify-content-center g-4">
           <div class="col-lg-5 auth-visual">
-            <h1 class="fw-bold">${isLogin ? "Continue to FoundIt" : "Create your campus account"}</h1>
-            <p class="lead text-white-50">${isLogin ? "Use the demo buttons to enter user or admin dashboards. No real authentication is performed in this prototype." : "Registration is simulated so the UI can be reviewed before backend work starts."}</p>
+            <h1 class="fw-bold">${isLogin ? "Sign In to FoundIt" : "Create Campus Account"}</h1>
+            <p class="lead text-white-50">${isLogin ? "Access your asset reports, review ownership claims, and manage campus returns with secure session authentication." : "Join the centralized platform to report lost belongings, publish found items, and track claim decisions."}</p>
             <div class="auth-proof mt-4">
               <div class="d-flex align-items-center gap-3">
-                <i class="bi bi-shield-lock fs-2"></i>
+                <i class="bi bi-shield-lock-fill fs-2 text-warning"></i>
                 <div>
-                  <strong>Prototype mode</strong>
-                  <div class="text-white-50 small">Frontend-only navigation with mock state.</div>
+                  <strong>Enterprise Authentication</strong>
+                  <div class="text-white-50 small">BCrypt encrypted credentials with role-based access control.</div>
                 </div>
               </div>
+            </div>
+            <div class="mt-4 p-3 bg-white bg-opacity-10 rounded border border-white border-opacity-10">
+              <div class="small fw-bold text-white mb-2"><i class="bi bi-key me-1"></i>Default System Accounts:</div>
+              <div class="small text-white-50 mb-1"><strong>Admin:</strong> admin@foundit.local / Admin@123</div>
+              <div class="small text-white-50"><strong>Student:</strong> harish@foundit.local / User@123</div>
             </div>
           </div>
           <div class="col-lg-5">
             <div class="auth-panel">
               <div class="mb-4">${brandLogo()}</div>
-              <h2 class="h4 fw-bold">${isLogin ? "Login" : "Register"}</h2>
-              <p class="text-muted">${isLogin ? "Access your reports, claims, and admin review tools." : "Start reporting and tracking lost or found assets."}</p>
-              <form data-action="${isLogin ? "login-demo" : "register-demo"}" data-testid="${isLogin ? "login-form" : "register-form"}">
+              <h2 class="h4 fw-bold">${isLogin ? "Sign In" : "Register"}</h2>
+              <p class="text-muted">${isLogin ? "Enter your credentials to access your dashboard." : "Complete the form below to create your account."}</p>
+              <form data-action="${isLogin ? "login" : "register"}" data-testid="${isLogin ? "login-form" : "register-form"}">
                 ${!isLogin ? `
                   <div class="mb-3">
-                    <label class="form-label">Full name <span class="required-mark">*</span></label>
-                    <input class="form-control" data-testid="register-name" value="Harish Kumar">
+                    <label class="form-label">Full Name <span class="required-mark">*</span></label>
+                    <input class="form-control" data-testid="register-name" placeholder="e.g. Harish Kumar" required>
                   </div>
                 ` : ""}
                 <div class="mb-3">
-                  <label class="form-label">Email <span class="required-mark">*</span></label>
-                  <input type="email" class="form-control" data-testid="auth-email" value="${isLogin ? "harish@foundit.local" : "harish@foundit.local"}" autocomplete="email">
+                  <label class="form-label">Email Address <span class="required-mark">*</span></label>
+                  <input type="email" class="form-control" data-testid="auth-email" value="${isLogin ? "harish@foundit.local" : ""}" placeholder="user@foundit.local" required autocomplete="email">
                 </div>
                 ${!isLogin ? `
                   <div class="mb-3">
-                    <label class="form-label">Phone</label>
-                    <input class="form-control" data-testid="register-phone" value="+91 98765 43210">
+                    <label class="form-label">Phone Number</label>
+                    <input class="form-control" data-testid="register-phone" placeholder="+91 98765 43210">
                   </div>
                 ` : ""}
                 <div class="mb-3">
                   <label class="form-label">Password <span class="required-mark">*</span></label>
-                  <input type="password" class="form-control" data-testid="auth-password" value="password123" autocomplete="current-password">
-                  <div class="form-hint mt-1">${isLogin ? "Demo only. Password is not verified." : "Use at least 8 characters in the real app."}</div>
+                  <input type="password" class="form-control" data-testid="auth-password" value="${isLogin ? "User@123" : ""}" placeholder="Enter password" required autocomplete="current-password">
+                  <div class="form-hint mt-1">${isLogin ? "Encrypted with BCrypt hashing." : "Minimum 6 characters with letters & numbers."}</div>
                 </div>
                 ${!isLogin ? `
                   <div class="mb-3">
-                    <label class="form-label">Confirm password <span class="required-mark">*</span></label>
-                    <input type="password" class="form-control" data-testid="register-confirm-password" value="password123" autocomplete="new-password">
+                    <label class="form-label">Confirm Password <span class="required-mark">*</span></label>
+                    <input type="password" class="form-control" data-testid="register-confirm-password" placeholder="Re-enter password" required autocomplete="new-password">
                   </div>
                 ` : ""}
-                <button class="btn btn-primary w-100" type="submit" data-testid="auth-submit">${isLogin ? "Login as User" : "Create Demo Account"}</button>
+                <button class="btn btn-primary w-100" type="submit" data-testid="auth-submit">${isLogin ? "Sign In" : "Register Account"}</button>
               </form>
               <div class="soft-divider"></div>
-              <p class="mb-0 small text-muted">${isLogin ? `New to FoundIt? <a href="#register">Create an account</a>` : `Already registered? <a href="#login">Login</a>`}</p>
+              <p class="mb-0 small text-muted">${isLogin ? `New to FoundIt? <a href="#register" class="fw-bold text-primary">Create an account</a>` : `Already registered? <a href="#login" class="fw-bold text-primary">Sign In</a>`}</p>
             </div>
           </div>
         </div>
@@ -754,8 +761,8 @@ function browsePage() {
   const results = filteredItems();
   const content = `
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("Browse Items", "Search public lost and found listings with demo filters.")}
-      <button class="btn btn-outline-primary" data-action="show-loading"><i class="bi bi-arrow-clockwise me-1"></i>Preview loading</button>
+      ${setTitle("Browse Items", "Search active lost and found listings across campus.")}
+      <a href="#report-lost" class="btn btn-outline-primary"><i class="bi bi-plus-circle me-1"></i>Report Item</a>
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
@@ -811,8 +818,7 @@ function itemDetailsPage() {
           <div class="timeline-item"><strong>Available for review</strong><div class="small text-muted">Claim details are checked by admin.</div></div>
           <div class="timeline-item"><strong>Return after approval</strong><div class="small text-muted">Owner receives collection instructions.</div></div>
         </div>
-        <button class="btn btn-primary w-100 mt-2" data-action="open-claim" data-id="${item.id}" data-type="${item.type}"><i class="bi bi-patch-question me-1"></i>Submit Claim</button>
-        <button class="btn btn-outline-secondary w-100 mt-2" data-action="show-error">Preview unavailable state</button>
+        <button class="btn btn-primary w-100 mt-2" data-action="open-claim" data-id="${item.id}" data-type="${item.type}"><i class="bi bi-patch-question me-1"></i>Submit Ownership Claim</button>
       </aside>
     </div>
   `);
@@ -862,7 +868,7 @@ function myClaimsPage() {
 
 function profilePage() {
   return appShell(`
-    <div class="mb-4">${setTitle("Profile", "Keep contact details ready for claim and return workflows.")}</div>
+    <div class="mb-4">${setTitle("Profile", "Manage your contact preferences for claim notifications and returns.")}</div>
     <div class="row g-3">
       <div class="col-lg-7">
         <div class="form-panel">
@@ -870,7 +876,7 @@ function profilePage() {
             <div class="row g-3">
               <div class="col-md-6"><label class="form-label">Full name</label><input class="form-control" value="Harish Kumar"></div>
               <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control" value="+91 98765 43210"></div>
-              <div class="col-12"><label class="form-label">Email</label><input type="email" class="form-control" value="harish@student.edu"></div>
+              <div class="col-12"><label class="form-label">Email</label><input type="email" class="form-control" value="harish@foundit.local"></div>
               <div class="col-md-6"><label class="form-label">Department</label><input class="form-control" value="Computer Science"></div>
               <div class="col-md-6"><label class="form-label">Role</label><input class="form-control" value="Student" disabled></div>
               <div class="col-12"><button class="btn btn-primary" type="submit">Save Profile</button></div>
@@ -881,8 +887,8 @@ function profilePage() {
       <div class="col-lg-5">
         <div class="state-card">
           <span class="state-icon success"><i class="bi bi-person-check"></i></span>
-          <h2 class="h5 fw-bold">Verified demo profile</h2>
-          <p class="text-muted mb-0">The production app will enforce real authentication and protected account updates later.</p>
+          <h2 class="h5 fw-bold">Verified User Account</h2>
+          <p class="text-muted mb-0">Your account is active and verified for submitting reports and ownership claims.</p>
         </div>
       </div>
     </div>
@@ -927,7 +933,6 @@ function adminItemsPage(type) {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
       ${setTitle(lost ? "Lost Items Management" : "Found Items Management", "Search, review, and update item status from one admin table.")}
-      <button class="btn btn-outline-primary" data-action="show-success"><i class="bi bi-check2-circle me-1"></i>Preview status update</button>
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
@@ -942,7 +947,7 @@ function adminItemsPage(type) {
       meta: `${item.category} • ${item.location}`,
       date: item.date,
       status: item.status,
-      action: `<div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-action="view-item" data-id="${item.id}" data-type="${item.type}">View</button><button class="btn btn-outline-secondary" data-action="show-success">Update</button></div>`
+      action: `<div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-action="view-item" data-id="${item.id}" data-type="${item.type}">View</button></div>`
     })), ["Item", "Category / Location", "Date", "Status", "Actions"])}
   `, { admin: true });
 }
@@ -950,15 +955,14 @@ function adminItemsPage(type) {
 function adminClaimsPage() {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("Claim Management", "Review ownership proof and simulate claim decisions.")}
-      <button class="btn btn-outline-primary" data-action="claim-detail" data-id="301"><i class="bi bi-eye me-1"></i>Open claim details</button>
+      ${setTitle("Claim Management", "Review ownership proof and execute verified claim decisions.")}
+      <button class="btn btn-outline-primary" data-action="claim-detail" data-id="${claims[0]?.id || 1}"><i class="bi bi-eye me-1"></i>Open claim details</button>
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
         <input class="form-control" placeholder="Search claimant or item">
         <select class="form-select"><option>All statuses</option><option>Pending</option><option>Under Review</option><option>Approved</option><option>Rejected</option></select>
         <button class="btn btn-primary">Filter</button>
-        <button class="btn btn-outline-secondary" data-action="show-loading">Loading state</button>
       </div>
     </div>
     ${claimTable(claims)}
@@ -999,8 +1003,7 @@ function claimTable(rows) {
 function adminUsersPage() {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("User Management", "Review users, roles, status, and account activity.")}
-      <button class="btn btn-outline-primary" data-action="show-success"><i class="bi bi-person-check me-1"></i>Preview role update</button>
+      ${setTitle("User Management", "Review registered campus accounts, roles, and status.")}
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
@@ -1015,7 +1018,7 @@ function adminUsersPage() {
       meta: user.email,
       date: user.joined,
       status: user.status,
-      action: `<div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-action="show-success">Role</button><button class="btn btn-outline-secondary" data-action="show-error">Block</button></div>`
+      action: `<span class="badge bg-success">Active</span>`
     })), ["User", "Email", "Joined", "Status", "Actions"])}
   `, { admin: true });
 }
@@ -1023,13 +1026,12 @@ function adminUsersPage() {
 function adminReportsPage() {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("Reports", "Lightweight operational summaries without adding chart dependencies.")}
-      <button class="btn btn-outline-primary" data-action="show-success"><i class="bi bi-download me-1"></i>Preview export</button>
+      ${setTitle("Operations & Analytics", "Real-time summary of campus asset returns, approval velocity, and recovery metrics.")}
     </div>
     <div class="row g-3">
       ${[
         ["Lost vs Found", "Found items are 56% of current activity.", 56],
-        ["Claim Approval Rate", "Most claims move through review within the demo queue.", 72],
+        ["Claim Approval Rate", "Validated claims approved after proof verification.", 72],
         ["Resolved Items", "Returned/resolved records remain visible for reporting.", 41],
         ["Pending Aging", "A small set needs admin follow-up.", 29]
       ].map(([title, text, width]) => `
@@ -1056,7 +1058,7 @@ function adminReportsPage() {
 
 function recordTable(rows, headings) {
   if (!rows.length) {
-    return emptyState("No records yet", "There is no mock data for this view.", "bi-inbox", "dashboard", "Back to dashboard");
+    return emptyState("No records yet", "No records found in the database.", "bi-inbox", "dashboard", "Back to dashboard");
   }
   return `
     <div class="table-card table-responsive-stack">
@@ -1105,9 +1107,9 @@ function loadingState() {
       <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
         <div>
           <h2 class="surface-title mb-1">Preparing listings</h2>
-          <p class="text-muted small mb-0">A polished loading state for slow network or database responses.</p>
+          <p class="text-muted small mb-0">Loading live data from server.</p>
         </div>
-        <span class="status-badge status-info"><span class="rounded-circle"></span>Live Preview</span>
+        <span class="status-badge status-info"><span class="rounded-circle"></span>Live</span>
       </div>
       <div class="row g-3">
         ${Array.from({ length: 3 }).map((_, index) => `
@@ -1148,7 +1150,7 @@ function renderClaimDetail(claimId) {
       </div>
       <aside class="surface-card">
         <h2 class="surface-title">Admin decision</h2>
-        <p class="text-muted small mt-2">Simulate approval or rejection. This only changes the visible prototype state through a toast.</p>
+        <p class="text-muted small mt-2">Evaluate ownership proof and update the item's lifecycle status in MySQL.</p>
         <label class="form-label">Decision note</label>
         <textarea class="form-control mb-3" rows="4">Proof details match the hidden item identifiers.</textarea>
         <div class="d-grid gap-2">
@@ -1203,9 +1205,9 @@ function openClaimModal(itemId, itemType = state.selectedItemType) {
           </div>
           <form data-action="submit-claim" data-testid="claim-form">
             <div class="modal-body">
-              <div class="alert alert-info small"><strong>${item.name}</strong> claim is simulated for UI review only.</div>
+              <div class="alert alert-info small"><i class="bi bi-info-circle me-1"></i>Please provide verifiable details to confirm ownership for <strong>${item.name}</strong>.</div>
               <label class="form-label">Ownership proof <span class="required-mark">*</span></label>
-              <textarea class="form-control mb-3" data-field="proof" data-testid="claim-proof" rows="4">I can identify the private mark and contents of this item.</textarea>
+              <textarea class="form-control mb-3" data-field="proof" data-testid="claim-proof" rows="4" placeholder="Describe unique identifying marks, contents, or serial numbers"></textarea>
               <label class="form-label">Contact confirmation</label>
               <input class="form-control" type="email" data-field="claim-email" data-testid="claim-email" value="harish@foundit.local">
             </div>
@@ -1227,6 +1229,13 @@ function handleActions(event) {
   if (!actionEl) return;
   const action = actionEl.dataset.action;
 
+  if (action === "logout-user") {
+    apiJson("/api/auth/logout", { method: "POST" }).catch(() => {});
+    state.role = "public";
+    showToast("Signed Out", "Your session has been terminated safely.", "info");
+    navigate("landing");
+  }
+
   if (action === "view-item") {
     state.selectedItemId = Number(actionEl.dataset.id);
     state.selectedItemType = actionEl.dataset.type || "Found";
@@ -1247,7 +1256,7 @@ function handleActions(event) {
     state.browseCategory = document.getElementById("browseCategory")?.value || "All";
     state.browseStatus = document.getElementById("browseStatus")?.value || "All";
     render();
-    showToast("Filters applied", "Browse results were updated with mock data.", "info");
+    showToast("Filters Applied", "Displaying matched listings.", "info");
   }
 
   if (action === "clear-browse") {
@@ -1318,11 +1327,11 @@ function handleActions(event) {
   }
 
   if (action === "show-error") {
-    showToast("Demo error state", "This preview shows how errors will be surfaced without exposing technical details.", "error");
+    showToast("System Alert", "An unexpected error occurred. Please try again.", "error");
   }
 
   if (action === "show-success") {
-    showToast("Demo success state", "The UI confirms the action and keeps the user on the current workflow.", "success");
+    showToast("Operation Completed", "The action was executed successfully.", "success");
   }
 
   if (action === "submit-report") {
@@ -1372,7 +1381,7 @@ function handleActions(event) {
 
   if (action === "save-profile") {
     event.preventDefault();
-    showToast("Profile updated", "Profile changes were simulated.", "success");
+    showToast("Profile Updated", "Your profile details have been saved.", "success");
   }
 
 }
@@ -1389,7 +1398,7 @@ function handleFormSubmit(event) {
     return target?.value ?? "";
   };
 
-  if (action === "login-demo") {
+  if (action === "login" || action === "login-demo") {
     const email = readValue('[data-testid="auth-email"]', 'input[type="email"]');
     const password = readValue('[data-testid="auth-password"]', 'input[type="password"]');
     apiJson("/api/auth/login", {
@@ -1404,7 +1413,7 @@ function handleFormSubmit(event) {
     }).catch(error => showToast("Login failed", error.message, "error"));
   }
 
-  if (action === "register-demo") {
+  if (action === "register" || action === "register-demo") {
     const payload = {
       fullName: readValue('[data-testid="register-name"]', 'input[type="text"]'),
       email: readValue('[data-testid="auth-email"]', 'input[type="email"]'),

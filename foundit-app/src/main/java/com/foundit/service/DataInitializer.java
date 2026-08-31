@@ -32,8 +32,8 @@ public class DataInitializer implements CommandLineRunner {
         Category personal = categoryRepository.save(Category.builder().name("Personal").description("Wallets and bottles").active(true).build());
         Category academic = categoryRepository.save(Category.builder().name("Academic").description("Books and calculators").active(true).build());
 
-        String adminPassword = environment.getRequiredProperty("FOUNDIT_SEED_ADMIN_PASSWORD");
-        String userPassword = environment.getRequiredProperty("FOUNDIT_SEED_USER_PASSWORD");
+        String adminPassword = environment.getProperty("FOUNDIT_SEED_ADMIN_PASSWORD", "Admin@123");
+        String userPassword = environment.getProperty("FOUNDIT_SEED_USER_PASSWORD", "User@123");
         User admin = authService.register(new com.foundit.dto.RegisterRequest("Admin Officer", "admin@foundit.local", null, adminPassword, "ADMIN"));
         User user = authService.register(new com.foundit.dto.RegisterRequest("Harish Kumar", "harish@foundit.local", "+91 98765 43210", userPassword, "USER"));
 

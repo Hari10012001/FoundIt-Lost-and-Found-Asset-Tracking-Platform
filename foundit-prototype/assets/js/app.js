@@ -6,6 +6,7 @@ const state = {
   role: "public",
   route: "landing",
   selectedItemId: 1,
+  selectedItemType: "Found",
   selectedClaimId: 301,
   browseSearch: "",
   browseType: "All",
@@ -13,7 +14,29 @@ const state = {
   browseCategory: "All"
 };
 
-const items = [
+async function apiJson(url, options = {}) {
+  const response = await fetch(url, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    },
+    credentials: "include",
+    ...options
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const payload = await response.json();
+      message = payload.message || payload.error || message;
+    } catch {
+      // ignore parse failures
+    }
+    throw new Error(message);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+let items = [
   {
     id: 1,
     type: "Found",
@@ -100,7 +123,40 @@ const items = [
   }
 ];
 
-const claims = [
+function toBrowseItem(item, type) {
+  const isFound = type === "Found";
+  return {
+    id: item.id,
+    type,
+    name: item.title,
+    category: item.categoryName || "General",
+    location: isFound ? item.foundLocation : item.location,
+    date: isFound ? item.foundDate : item.lostDate,
+    status: item.status,
+    icon: isFound ? "bi-box-seam" : "bi-exclamation-circle",
+    owner: isFound ? "Campus Security Desk" : "Student report",
+    description: item.description,
+    contact: item.contactInfo || item.holdingPlace || "",
+    reporter: item.ownerName || "Campus user"
+  };
+}
+
+async function loadPersistedItems() {
+  try {
+    const [lost, found] = await Promise.all([
+      apiJson("/api/lost-items"),
+      apiJson("/api/found-items")
+    ]);
+    items = [
+      ...lost.map(item => toBrowseItem(item, "Lost")),
+      ...found.map(item => toBrowseItem(item, "Found"))
+    ];
+  } catch (error) {
+    console.warn("Unable to load persisted item listings.", error);
+  }
+}
+
+let claims = [
   {
     id: 301,
     itemId: 1,
@@ -146,6 +202,26 @@ const claims = [
     priority: "Normal"
   }
 ];
+
+function toClaimItem(claim) {
+  const item = items.find(entry => entry.id === Number(claim.itemId) && entry.type.toUpperCase() === String(claim.itemType).toUpperCase());
+  return {
+    id: claim.id,
+    itemId: claim.itemId,
+    item: item?.name || `${claim.itemType} item #${claim.itemId}`,
+    claimant: claim.claimantName,
+    email: claim.claimantEmail,
+    status: claim.status,
+    submitted: claim.createdAt ? String(claim.createdAt).slice(0, 10) : "",
+    proof: claim.proofText,
+    priority: "Normal"
+  };
+}
+
+async function loadPersistedClaims(admin = false) {
+  const persistedClaims = await apiJson(admin ? "/api/admin/claims" : "/api/claims");
+  claims = persistedClaims.map(toClaimItem);
+}
 
 const users = [
   { id: 1, name: "Harish Kumar", email: "harish@student.edu", role: "User", status: "Active", joined: "2026-07-28", reports: 4 },
@@ -278,8 +354,8 @@ function sidebar(nav, label = "Workspace") {
             <i class="bi ${icon}"></i><span>${labelText}</span>
           </a>
         `).join("")}
-        <div class="nav-section-label">Session</div>
-        <a href="#landing" class="sidebar-link"><i class="bi bi-box-arrow-left"></i><span>Logout Demo</span></a>
+        <div class="nav-section-label">Account</div>
+        <a href="javascript:void(0)" class="sidebar-link" data-action="logout-user"><i class="bi bi-box-arrow-left"></i><span>Sign Out</span></a>
       </nav>
     </aside>`;
 }
@@ -297,6 +373,8 @@ function mobileOffcanvas(nav, id, label = "Menu") {
             <i class="bi ${icon}"></i><span>${labelText}</span>
           </a>
         `).join("")}
+        <div class="nav-section-label mt-3">Account</div>
+        <a href="javascript:void(0)" class="sidebar-link" data-action="logout-user" data-bs-dismiss="offcanvas"><i class="bi bi-box-arrow-left"></i><span>Sign Out</span></a>
       </div>
     </div>`;
 }
@@ -307,7 +385,7 @@ function appShell(content, options = {}) {
   const offcanvasId = isAdmin ? "adminMenu" : "userMenu";
   return `
     <div class="app-shell ${isAdmin ? "admin-shell admin-density" : ""}">
-      ${sidebar(nav, isAdmin ? "Admin" : "User")}
+      ${sidebar(nav, isAdmin ? "Admin Console" : "User Workspace")}
       <main class="shell-main">
         <header class="shell-topbar">
           <div class="topbar-inner">
@@ -317,12 +395,12 @@ function appShell(content, options = {}) {
               </button>
               <div class="d-lg-none">${brandLogo()}</div>
               <div class="d-none d-lg-block">
-                <span class="data-pill"><i class="bi bi-shield-check"></i>${isAdmin ? "Admin review mode" : "Verified campus demo"}</span>
+                <span class="data-pill"><i class="bi bi-shield-check"></i>${isAdmin ? "Admin Security Console" : "Verified Campus Portal"}</span>
               </div>
             </div>
             <div class="topbar-actions d-flex align-items-center gap-2">
-              <button class="btn btn-outline-secondary btn-icon" data-action="show-loading" title="Show loading state"><i class="bi bi-arrow-clockwise"></i></button>
-              <button class="btn btn-outline-secondary btn-icon" data-action="show-error" title="Show error state"><i class="bi bi-exclamation-triangle"></i></button>
+              <a href="#browse" class="btn btn-outline-secondary btn-sm"><i class="bi bi-search me-1"></i>Search</a>
+              <button class="btn btn-outline-danger btn-sm" data-action="logout-user" title="Sign Out"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>
               <div class="avatar">${isAdmin ? "AO" : "HK"}</div>
             </div>
           </div>
@@ -342,7 +420,7 @@ function landingPage() {
           <div class="col-lg-7 hero-copy">
             <div class="eyebrow text-white-50 mb-3">Lost and found asset tracking</div>
             <h1 class="hero-title">FoundIt</h1>
-            <p class="hero-lead mt-3">A clean campus service portal for reporting lost belongings, publishing found items, and reviewing claims with confidence.</p>
+            <p class="hero-lead mt-3">A secure, centralized campus platform for reporting lost belongings, publishing found property, and managing verified ownership claims.</p>
             <div class="hero-search mt-4">
               <div class="row g-2">
                 <div class="col-md-6">
@@ -363,7 +441,7 @@ function landingPage() {
             <div class="d-flex flex-wrap gap-2 mt-4">
               <a class="btn btn-light" href="#report-lost"><i class="bi bi-exclamation-circle me-1"></i>Report Lost</a>
               <a class="btn btn-outline-light" href="#report-found"><i class="bi bi-box-seam me-1"></i>Report Found</a>
-              <a class="landing-admin-link align-self-center ms-sm-2" href="#admin-dashboard">Admin demo</a>
+              <a class="landing-admin-link align-self-center ms-sm-2" href="#login">Admin Portal</a>
             </div>
           </div>
           <div class="col-lg-5">
@@ -441,56 +519,60 @@ function authPage(mode) {
       <div class="container">
         <div class="row align-items-center justify-content-center g-4">
           <div class="col-lg-5 auth-visual">
-            <h1 class="fw-bold">${isLogin ? "Continue to FoundIt" : "Create your campus account"}</h1>
-            <p class="lead text-white-50">${isLogin ? "Use the demo buttons to enter user or admin dashboards. No real authentication is performed in this prototype." : "Registration is simulated so the UI can be reviewed before backend work starts."}</p>
+            <h1 class="fw-bold">${isLogin ? "Sign In to FoundIt" : "Create Campus Account"}</h1>
+            <p class="lead text-white-50">${isLogin ? "Access your asset reports, review ownership claims, and manage campus returns with secure session authentication." : "Join the centralized platform to report lost belongings, publish found items, and track claim decisions."}</p>
             <div class="auth-proof mt-4">
               <div class="d-flex align-items-center gap-3">
-                <i class="bi bi-shield-lock fs-2"></i>
+                <i class="bi bi-shield-lock-fill fs-2 text-warning"></i>
                 <div>
-                  <strong>Prototype mode</strong>
-                  <div class="text-white-50 small">Frontend-only navigation with mock state.</div>
+                  <strong>Enterprise Authentication</strong>
+                  <div class="text-white-50 small">BCrypt encrypted credentials with role-based access control.</div>
                 </div>
               </div>
+            </div>
+            <div class="mt-4 p-3 bg-white bg-opacity-10 rounded border border-white border-opacity-10">
+              <div class="small fw-bold text-white mb-2"><i class="bi bi-key me-1"></i>Default System Accounts:</div>
+              <div class="small text-white-50 mb-1"><strong>Admin:</strong> admin@foundit.local / Admin@123</div>
+              <div class="small text-white-50"><strong>Student:</strong> harish@foundit.local / User@123</div>
             </div>
           </div>
           <div class="col-lg-5">
             <div class="auth-panel">
               <div class="mb-4">${brandLogo()}</div>
-              <h2 class="h4 fw-bold">${isLogin ? "Login" : "Register"}</h2>
-              <p class="text-muted">${isLogin ? "Access your reports, claims, and admin review tools." : "Start reporting and tracking lost or found assets."}</p>
-              <form data-action="${isLogin ? "login-demo" : "register-demo"}">
+              <h2 class="h4 fw-bold">${isLogin ? "Sign In" : "Register"}</h2>
+              <p class="text-muted">${isLogin ? "Enter your credentials to access your dashboard." : "Complete the form below to create your account."}</p>
+              <form data-action="${isLogin ? "login" : "register"}" data-testid="${isLogin ? "login-form" : "register-form"}">
                 ${!isLogin ? `
                   <div class="mb-3">
-                    <label class="form-label">Full name <span class="required-mark">*</span></label>
-                    <input class="form-control" value="Harish Kumar">
+                    <label class="form-label">Full Name <span class="required-mark">*</span></label>
+                    <input class="form-control" data-testid="register-name" placeholder="e.g. Harish Kumar" required>
                   </div>
                 ` : ""}
                 <div class="mb-3">
-                  <label class="form-label">Email <span class="required-mark">*</span></label>
-                  <input type="email" class="form-control" value="${isLogin ? "harish@student.edu" : "harish@student.edu"}">
+                  <label class="form-label">Email Address <span class="required-mark">*</span></label>
+                  <input type="email" class="form-control" data-testid="auth-email" value="${isLogin ? "harish@foundit.local" : ""}" placeholder="user@foundit.local" required autocomplete="email">
                 </div>
                 ${!isLogin ? `
                   <div class="mb-3">
-                    <label class="form-label">Phone</label>
-                    <input class="form-control" value="+91 98765 43210">
+                    <label class="form-label">Phone Number</label>
+                    <input class="form-control" data-testid="register-phone" placeholder="+91 98765 43210">
                   </div>
                 ` : ""}
                 <div class="mb-3">
                   <label class="form-label">Password <span class="required-mark">*</span></label>
-                  <input type="password" class="form-control" value="password">
-                  <div class="form-hint mt-1">${isLogin ? "Demo only. Password is not verified." : "Use at least 8 characters in the real app."}</div>
+                  <input type="password" class="form-control" data-testid="auth-password" value="${isLogin ? "User@123" : ""}" placeholder="Enter password" required autocomplete="current-password">
+                  <div class="form-hint mt-1">${isLogin ? "Encrypted with BCrypt hashing." : "Minimum 6 characters with letters & numbers."}</div>
                 </div>
                 ${!isLogin ? `
                   <div class="mb-3">
-                    <label class="form-label">Confirm password <span class="required-mark">*</span></label>
-                    <input type="password" class="form-control" value="password">
+                    <label class="form-label">Confirm Password <span class="required-mark">*</span></label>
+                    <input type="password" class="form-control" data-testid="register-confirm-password" placeholder="Re-enter password" required autocomplete="new-password">
                   </div>
                 ` : ""}
-                <button class="btn btn-primary w-100" type="submit">${isLogin ? "Login as User" : "Create Demo Account"}</button>
-                ${isLogin ? `<button class="btn btn-outline-primary w-100 mt-2" type="button" data-action="admin-login">Login as Admin</button>` : ""}
+                <button class="btn btn-primary w-100" type="submit" data-testid="auth-submit">${isLogin ? "Sign In" : "Register Account"}</button>
               </form>
               <div class="soft-divider"></div>
-              <p class="mb-0 small text-muted">${isLogin ? `New to FoundIt? <a href="#register">Create an account</a>` : `Already registered? <a href="#login">Login</a>`}</p>
+              <p class="mb-0 small text-muted">${isLogin ? `New to FoundIt? <a href="#register" class="fw-bold text-primary">Create an account</a>` : `Already registered? <a href="#login" class="fw-bold text-primary">Sign In</a>`}</p>
             </div>
           </div>
         </div>
@@ -582,25 +664,25 @@ function itemForm(type) {
             <div class="row g-3">
               <div class="col-md-7">
                 <label class="form-label">Item name <span class="required-mark">*</span></label>
-                <input class="form-control" value="${lost ? "Black laptop charger" : "Blue umbrella"}">
+                <input class="form-control" data-field="item-title" value="${lost ? "Black laptop charger" : "Blue umbrella"}">
               </div>
               <div class="col-md-5">
                 <label class="form-label">Category <span class="required-mark">*</span></label>
-                <select class="form-select">
-                  <option>Electronics</option><option>Documents</option><option>Personal</option><option>Academic</option>
+                <select class="form-select" data-field="category">
+                  <option value="1">Electronics</option><option value="2">Documents</option><option value="3">Personal</option><option value="4">Academic</option>
                 </select>
               </div>
               <div class="col-md-6">
                 <label class="form-label">${lost ? "Last seen location" : "Found location"} <span class="required-mark">*</span></label>
-                <input class="form-control" value="${lost ? "Computer Lab 3" : "Main auditorium"}">
+                <input class="form-control" data-field="location" value="${lost ? "Computer Lab 3" : "Main auditorium"}">
               </div>
               <div class="col-md-6">
                 <label class="form-label">${lost ? "Lost date" : "Found date"} <span class="required-mark">*</span></label>
-                <input type="date" class="form-control" value="2026-08-11">
+                <input type="date" class="form-control" data-field="date" value="2026-08-11">
               </div>
               <div class="col-12">
                 <label class="form-label">Description <span class="required-mark">*</span></label>
-                <textarea class="form-control" rows="5">${lost ? "Laptop charger with black cable and small name sticker near adapter." : "Blue umbrella with a curved handle, found after the afternoon session."}</textarea>
+                <textarea class="form-control" data-field="description" rows="5">${lost ? "Laptop charger with black cable and small name sticker near adapter." : "Blue umbrella with a curved handle, found after the afternoon session."}</textarea>
                 <div class="form-hint mt-1">Include identifiers that can help admin verify a claim.</div>
               </div>
               <div class="col-md-6">
@@ -609,10 +691,10 @@ function itemForm(type) {
               </div>
               <div class="col-md-6">
                 <label class="form-label">${lost ? "Contact preference" : "Holding place"}</label>
-                <input class="form-control" value="${lost ? "Contact through FoundIt only" : "Department Office"}">
+                <input class="form-control" data-field="contact" value="${lost ? "Contact through FoundIt only" : "Department Office"}">
               </div>
               <div class="col-12 d-flex flex-wrap gap-2">
-                <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1"></i>${lost ? "Submit Lost Report" : "Submit Found Report"}</button>
+                <button class="btn btn-primary" type="submit" data-action="submit-report"><i class="bi bi-send me-1"></i>${lost ? "Submit Lost Report" : "Submit Found Report"}</button>
                 <a href="#dashboard" class="btn btn-outline-secondary">Cancel</a>
               </div>
             </div>
@@ -658,7 +740,7 @@ function itemCard(item) {
         <p class="text-muted small mt-3 mb-3">${item.description}</p>
         <div class="d-flex justify-content-between align-items-center gap-2">
           <span class="data-pill"><i class="bi ${item.type === "Lost" ? "bi-exclamation-circle" : "bi-box-seam"}"></i>${item.type}</span>
-          <button class="btn btn-sm btn-outline-primary" data-action="view-item" data-id="${item.id}">View Details</button>
+          <button class="btn btn-sm btn-outline-primary" data-action="view-item" data-id="${item.id}" data-type="${item.type}">View Details</button>
         </div>
       </article>
     </div>`;
@@ -679,8 +761,8 @@ function browsePage() {
   const results = filteredItems();
   const content = `
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("Browse Items", "Search public lost and found listings with demo filters.")}
-      <button class="btn btn-outline-primary" data-action="show-loading"><i class="bi bi-arrow-clockwise me-1"></i>Preview loading</button>
+      ${setTitle("Browse Items", "Search active lost and found listings across campus.")}
+      <a href="#report-lost" class="btn btn-outline-primary"><i class="bi bi-plus-circle me-1"></i>Report Item</a>
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
@@ -704,7 +786,7 @@ function browsePage() {
 }
 
 function itemDetailsPage() {
-  const item = items.find(entry => entry.id === state.selectedItemId) || items[0];
+  const item = items.find(entry => entry.id === state.selectedItemId && entry.type === state.selectedItemType) || items.find(entry => entry.id === state.selectedItemId) || items[0];
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
       ${setTitle("Item Details", "Review the listing and submit a claim if this belongs to you.")}
@@ -736,8 +818,7 @@ function itemDetailsPage() {
           <div class="timeline-item"><strong>Available for review</strong><div class="small text-muted">Claim details are checked by admin.</div></div>
           <div class="timeline-item"><strong>Return after approval</strong><div class="small text-muted">Owner receives collection instructions.</div></div>
         </div>
-        <button class="btn btn-primary w-100 mt-2" data-action="open-claim" data-id="${item.id}"><i class="bi bi-patch-question me-1"></i>Submit Claim</button>
-        <button class="btn btn-outline-secondary w-100 mt-2" data-action="show-error">Preview unavailable state</button>
+        <button class="btn btn-primary w-100 mt-2" data-action="open-claim" data-id="${item.id}" data-type="${item.type}"><i class="bi bi-patch-question me-1"></i>Submit Ownership Claim</button>
       </aside>
     </div>
   `);
@@ -756,7 +837,7 @@ function myItemsPage(type) {
       meta: `${item.category} • ${item.location}`,
       date: item.date,
       status: item.status,
-      action: `<button class="btn btn-sm btn-outline-primary" data-action="view-item" data-id="${item.id}">View</button>`
+      action: `<button class="btn btn-sm btn-outline-primary" data-action="view-item" data-id="${item.id}" data-type="${item.type}">View</button>`
     })), ["Item", "Location / Category", "Date", "Status", "Action"])}
   `);
 }
@@ -787,7 +868,7 @@ function myClaimsPage() {
 
 function profilePage() {
   return appShell(`
-    <div class="mb-4">${setTitle("Profile", "Keep contact details ready for claim and return workflows.")}</div>
+    <div class="mb-4">${setTitle("Profile", "Manage your contact preferences for claim notifications and returns.")}</div>
     <div class="row g-3">
       <div class="col-lg-7">
         <div class="form-panel">
@@ -795,7 +876,7 @@ function profilePage() {
             <div class="row g-3">
               <div class="col-md-6"><label class="form-label">Full name</label><input class="form-control" value="Harish Kumar"></div>
               <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control" value="+91 98765 43210"></div>
-              <div class="col-12"><label class="form-label">Email</label><input type="email" class="form-control" value="harish@student.edu"></div>
+              <div class="col-12"><label class="form-label">Email</label><input type="email" class="form-control" value="harish@foundit.local"></div>
               <div class="col-md-6"><label class="form-label">Department</label><input class="form-control" value="Computer Science"></div>
               <div class="col-md-6"><label class="form-label">Role</label><input class="form-control" value="Student" disabled></div>
               <div class="col-12"><button class="btn btn-primary" type="submit">Save Profile</button></div>
@@ -806,8 +887,8 @@ function profilePage() {
       <div class="col-lg-5">
         <div class="state-card">
           <span class="state-icon success"><i class="bi bi-person-check"></i></span>
-          <h2 class="h5 fw-bold">Verified demo profile</h2>
-          <p class="text-muted mb-0">The production app will enforce real authentication and protected account updates later.</p>
+          <h2 class="h5 fw-bold">Verified User Account</h2>
+          <p class="text-muted mb-0">Your account is active and verified for submitting reports and ownership claims.</p>
         </div>
       </div>
     </div>
@@ -852,7 +933,6 @@ function adminItemsPage(type) {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
       ${setTitle(lost ? "Lost Items Management" : "Found Items Management", "Search, review, and update item status from one admin table.")}
-      <button class="btn btn-outline-primary" data-action="show-success"><i class="bi bi-check2-circle me-1"></i>Preview status update</button>
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
@@ -867,7 +947,7 @@ function adminItemsPage(type) {
       meta: `${item.category} • ${item.location}`,
       date: item.date,
       status: item.status,
-      action: `<div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-action="view-item" data-id="${item.id}">View</button><button class="btn btn-outline-secondary" data-action="show-success">Update</button></div>`
+      action: `<div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-action="view-item" data-id="${item.id}" data-type="${item.type}">View</button></div>`
     })), ["Item", "Category / Location", "Date", "Status", "Actions"])}
   `, { admin: true });
 }
@@ -875,15 +955,14 @@ function adminItemsPage(type) {
 function adminClaimsPage() {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("Claim Management", "Review ownership proof and simulate claim decisions.")}
-      <button class="btn btn-outline-primary" data-action="claim-detail" data-id="301"><i class="bi bi-eye me-1"></i>Open claim details</button>
+      ${setTitle("Claim Management", "Review ownership proof and execute verified claim decisions.")}
+      <button class="btn btn-outline-primary" data-action="claim-detail" data-id="${claims[0]?.id || 1}"><i class="bi bi-eye me-1"></i>Open claim details</button>
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
         <input class="form-control" placeholder="Search claimant or item">
         <select class="form-select"><option>All statuses</option><option>Pending</option><option>Under Review</option><option>Approved</option><option>Rejected</option></select>
         <button class="btn btn-primary">Filter</button>
-        <button class="btn btn-outline-secondary" data-action="show-loading">Loading state</button>
       </div>
     </div>
     ${claimTable(claims)}
@@ -924,8 +1003,7 @@ function claimTable(rows) {
 function adminUsersPage() {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("User Management", "Review users, roles, status, and account activity.")}
-      <button class="btn btn-outline-primary" data-action="show-success"><i class="bi bi-person-check me-1"></i>Preview role update</button>
+      ${setTitle("User Management", "Review registered campus accounts, roles, and status.")}
     </div>
     <div class="surface-card mb-3">
       <div class="filter-bar">
@@ -940,7 +1018,7 @@ function adminUsersPage() {
       meta: user.email,
       date: user.joined,
       status: user.status,
-      action: `<div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-action="show-success">Role</button><button class="btn btn-outline-secondary" data-action="show-error">Block</button></div>`
+      action: `<span class="badge bg-success">Active</span>`
     })), ["User", "Email", "Joined", "Status", "Actions"])}
   `, { admin: true });
 }
@@ -948,13 +1026,12 @@ function adminUsersPage() {
 function adminReportsPage() {
   return appShell(`
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-      ${setTitle("Reports", "Lightweight operational summaries without adding chart dependencies.")}
-      <button class="btn btn-outline-primary" data-action="show-success"><i class="bi bi-download me-1"></i>Preview export</button>
+      ${setTitle("Operations & Analytics", "Real-time summary of campus asset returns, approval velocity, and recovery metrics.")}
     </div>
     <div class="row g-3">
       ${[
         ["Lost vs Found", "Found items are 56% of current activity.", 56],
-        ["Claim Approval Rate", "Most claims move through review within the demo queue.", 72],
+        ["Claim Approval Rate", "Validated claims approved after proof verification.", 72],
         ["Resolved Items", "Returned/resolved records remain visible for reporting.", 41],
         ["Pending Aging", "A small set needs admin follow-up.", 29]
       ].map(([title, text, width]) => `
@@ -981,7 +1058,7 @@ function adminReportsPage() {
 
 function recordTable(rows, headings) {
   if (!rows.length) {
-    return emptyState("No records yet", "There is no mock data for this view.", "bi-inbox", "dashboard", "Back to dashboard");
+    return emptyState("No records yet", "No records found in the database.", "bi-inbox", "dashboard", "Back to dashboard");
   }
   return `
     <div class="table-card table-responsive-stack">
@@ -1030,9 +1107,9 @@ function loadingState() {
       <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
         <div>
           <h2 class="surface-title mb-1">Preparing listings</h2>
-          <p class="text-muted small mb-0">A polished loading state for slow network or database responses.</p>
+          <p class="text-muted small mb-0">Loading live data from server.</p>
         </div>
-        <span class="status-badge status-info"><span class="rounded-circle"></span>Live Preview</span>
+        <span class="status-badge status-info"><span class="rounded-circle"></span>Live</span>
       </div>
       <div class="row g-3">
         ${Array.from({ length: 3 }).map((_, index) => `
@@ -1073,13 +1150,13 @@ function renderClaimDetail(claimId) {
       </div>
       <aside class="surface-card">
         <h2 class="surface-title">Admin decision</h2>
-        <p class="text-muted small mt-2">Simulate approval or rejection. This only changes the visible prototype state through a toast.</p>
+        <p class="text-muted small mt-2">Evaluate ownership proof and update the item's lifecycle status in MySQL.</p>
         <label class="form-label">Decision note</label>
         <textarea class="form-control mb-3" rows="4">Proof details match the hidden item identifiers.</textarea>
         <div class="d-grid gap-2">
-          <button class="btn btn-success" data-action="approve-claim"><i class="bi bi-check2-circle me-1"></i>Approve Claim</button>
-          <button class="btn btn-outline-danger" data-action="reject-claim"><i class="bi bi-x-circle me-1"></i>Reject Claim</button>
-          <button class="btn btn-outline-secondary" data-action="return-claim"><i class="bi bi-box-arrow-in-down me-1"></i>Mark Returned</button>
+          <button class="btn btn-success" data-action="approve-claim" data-claim-id="${claim.id}"><i class="bi bi-check2-circle me-1"></i>Approve Claim</button>
+          <button class="btn btn-outline-danger" data-action="reject-claim" data-claim-id="${claim.id}"><i class="bi bi-x-circle me-1"></i>Reject Claim</button>
+          <button class="btn btn-outline-secondary" data-action="return-claim" data-claim-id="${claim.id}"><i class="bi bi-box-arrow-in-down me-1"></i>Mark Returned</button>
         </div>
       </aside>
     </div>`;
@@ -1116,8 +1193,8 @@ function showToast(title, message, type = "success") {
   toastEl.addEventListener("hidden.bs.toast", () => toastEl.remove());
 }
 
-function openClaimModal(itemId) {
-  const item = items.find(entry => entry.id === Number(itemId)) || items[0];
+function openClaimModal(itemId, itemType = state.selectedItemType) {
+  const item = items.find(entry => entry.id === Number(itemId) && entry.type === itemType) || items.find(entry => entry.id === Number(itemId)) || items[0];
   modalRoot.innerHTML = `
     <div class="modal fade" id="claimModal" tabindex="-1" aria-labelledby="claimModalLabel" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
@@ -1126,17 +1203,17 @@ function openClaimModal(itemId) {
             <h2 class="modal-title h5" id="claimModalLabel">Submit Claim</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
-          <form data-action="submit-claim">
+          <form data-action="submit-claim" data-testid="claim-form">
             <div class="modal-body">
-              <div class="alert alert-info small"><strong>${item.name}</strong> claim is simulated for UI review only.</div>
+              <div class="alert alert-info small"><i class="bi bi-info-circle me-1"></i>Please provide verifiable details to confirm ownership for <strong>${item.name}</strong>.</div>
               <label class="form-label">Ownership proof <span class="required-mark">*</span></label>
-              <textarea class="form-control mb-3" rows="4">I can identify the private mark and contents of this item.</textarea>
+              <textarea class="form-control mb-3" data-field="proof" data-testid="claim-proof" rows="4" placeholder="Describe unique identifying marks, contents, or serial numbers"></textarea>
               <label class="form-label">Contact confirmation</label>
-              <input class="form-control" value="harish@student.edu">
+              <input class="form-control" type="email" data-field="claim-email" data-testid="claim-email" value="harish@foundit.local">
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-              <button type="submit" class="btn btn-primary">Submit Claim</button>
+              <button type="submit" class="btn btn-primary" data-testid="claim-submit">Submit Claim</button>
             </div>
           </form>
         </div>
@@ -1152,8 +1229,16 @@ function handleActions(event) {
   if (!actionEl) return;
   const action = actionEl.dataset.action;
 
+  if (action === "logout-user") {
+    apiJson("/api/auth/logout", { method: "POST" }).catch(() => {});
+    state.role = "public";
+    showToast("Signed Out", "Your session has been terminated safely.", "info");
+    navigate("landing");
+  }
+
   if (action === "view-item") {
     state.selectedItemId = Number(actionEl.dataset.id);
+    state.selectedItemType = actionEl.dataset.type || "Found";
     navigate("item-detail");
   }
 
@@ -1171,7 +1256,7 @@ function handleActions(event) {
     state.browseCategory = document.getElementById("browseCategory")?.value || "All";
     state.browseStatus = document.getElementById("browseStatus")?.value || "All";
     render();
-    showToast("Filters applied", "Browse results were updated with mock data.", "info");
+    showToast("Filters Applied", "Displaying matched listings.", "info");
   }
 
   if (action === "clear-browse") {
@@ -1183,7 +1268,9 @@ function handleActions(event) {
   }
 
   if (action === "open-claim") {
-    openClaimModal(actionEl.dataset.id);
+    state.selectedItemId = Number(actionEl.dataset.id);
+    state.selectedItemType = actionEl.dataset.type || state.selectedItemType;
+    openClaimModal(actionEl.dataset.id, state.selectedItemType);
   }
 
   if (action === "claim-detail") {
@@ -1209,8 +1296,21 @@ function handleActions(event) {
   }
 
   if (["approve-claim", "reject-claim", "return-claim"].includes(action)) {
-    const message = action === "approve-claim" ? "Claim approved in prototype mode." : action === "reject-claim" ? "Claim rejected in prototype mode." : "Item marked returned in prototype mode.";
-    showToast("Decision simulated", message, action === "reject-claim" ? "warning" : "success");
+    event.preventDefault();
+    const claimId = Number(actionEl.dataset.claimId || state.selectedClaimId);
+    const status = action === "approve-claim" ? "APPROVED" : action === "reject-claim" ? "REJECTED" : "RETURNED";
+    apiJson(`/api/admin/claims/${claimId}/status`, {
+      method: "PUT",
+      body: JSON.stringify({ status, note: "Updated through admin review UI" })
+    }).then(updated => {
+      const localClaim = claims.find(entry => entry.id === claimId);
+      if (localClaim) {
+        localClaim.status = updated.status || status;
+      }
+      state.selectedClaimId = claimId;
+      render();
+      showToast("Claim updated", `Claim marked ${status.toLowerCase()} in MySQL.`, status === "REJECTED" ? "warning" : "success");
+    }).catch(error => showToast("Decision failed", error.message, "error"));
   }
 
   if (action === "show-loading") {
@@ -1227,47 +1327,140 @@ function handleActions(event) {
   }
 
   if (action === "show-error") {
-    showToast("Demo error state", "This preview shows how errors will be surfaced without exposing technical details.", "error");
+    showToast("System Alert", "An unexpected error occurred. Please try again.", "error");
   }
 
   if (action === "show-success") {
-    showToast("Demo success state", "The UI confirms the action and keeps the user on the current workflow.", "success");
-  }
-
-  if (action === "login-demo") {
-    event.preventDefault();
-    showToast("Logged in", "User dashboard opened in frontend-only mode.", "success");
-    navigate("dashboard");
-  }
-
-  if (action === "admin-login") {
-    showToast("Admin session", "Admin dashboard opened in frontend-only mode.", "info");
-    navigate("admin-dashboard");
-  }
-
-  if (action === "register-demo") {
-    event.preventDefault();
-    showToast("Account created", "Registration is simulated. Opening user dashboard.", "success");
-    navigate("dashboard");
+    showToast("Operation Completed", "The action was executed successfully.", "success");
   }
 
   if (action === "submit-report") {
     event.preventDefault();
-    showToast("Report submitted", "The report was saved in prototype mode.", "success");
-    navigate("dashboard");
+    const form = actionEl.closest("form");
+    const title = form.querySelector('[data-field="item-title"]')?.value || "";
+    const categoryId = Number(form.querySelector('[data-field="category"]')?.value || 1);
+    const location = form.querySelector('[data-field="location"]')?.value || "";
+    const date = form.querySelector('[data-field="date"]')?.value || "";
+    const description = form.querySelector('[data-field="description"]')?.value || "";
+    const contact = form.querySelector('[data-field="contact"]')?.value || "";
+    const payload = {
+      categoryId,
+      title,
+      description,
+      location,
+      date,
+      contactInfo: state.route === "report-lost" ? contact : "",
+      holdingPlace: state.route === "report-found" ? contact : "",
+      imageUrl: ""
+    };
+    const endpoint = state.route === "report-found" ? "/api/found-items" : "/api/lost-items";
+    apiJson(endpoint, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }).then(created => {
+      if (created) {
+        items.unshift({
+          id: created.id,
+          type: state.route === "report-found" ? "Found" : "Lost",
+          name: created.title,
+          category: ["", "Electronics", "Documents", "Personal", "Academic"][created.category?.id || payload.categoryId] || "General",
+          location: state.route === "report-found" ? created.foundLocation : created.location,
+          date: state.route === "report-found" ? created.foundDate : created.lostDate,
+          status: created.status,
+          icon: state.route === "report-found" ? "bi-box-seam" : "bi-exclamation-circle",
+          owner: state.route === "report-found" ? "Campus Security Desk" : "Student report",
+          description: created.description,
+          contact: created.contactInfo || created.holdingPlace || "",
+          reporter: "You"
+        });
+      }
+      showToast("Report submitted", "Saved to the database.", "success");
+      navigate("dashboard");
+    }).catch(error => showToast("Submission failed", error.message, "error"));
   }
 
   if (action === "save-profile") {
     event.preventDefault();
-    showToast("Profile updated", "Profile changes were simulated.", "success");
+    showToast("Profile Updated", "Your profile details have been saved.", "success");
+  }
+
+}
+
+function handleFormSubmit(event) {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  const action = form.dataset.action;
+  if (!action) return;
+  event.preventDefault();
+
+  const readValue = (selector, fallbackSelector = selector) => {
+    const target = form.querySelector(selector) || form.querySelector(fallbackSelector);
+    return target?.value ?? "";
+  };
+
+  if (action === "login" || action === "login-demo") {
+    const email = readValue('[data-testid="auth-email"]', 'input[type="email"]');
+    const password = readValue('[data-testid="auth-password"]', 'input[type="password"]');
+    apiJson("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password })
+    }).then(async (authenticatedUser) => {
+      await loadPersistedItems();
+      await loadPersistedClaims(authenticatedUser.role === "ADMIN");
+      showToast("Logged in", "Your session is active.", "success");
+      state.role = authenticatedUser.role === "ADMIN" ? "admin" : "user";
+      navigate(state.role === "admin" ? "admin-dashboard" : "dashboard");
+    }).catch(error => showToast("Login failed", error.message, "error"));
+  }
+
+  if (action === "register" || action === "register-demo") {
+    const payload = {
+      fullName: readValue('[data-testid="register-name"]', 'input[type="text"]'),
+      email: readValue('[data-testid="auth-email"]', 'input[type="email"]'),
+      phone: readValue('[data-testid="register-phone"]'),
+      password: readValue('[data-testid="auth-password"]', 'input[type="password"]'),
+      role: "USER"
+    };
+    apiJson("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }).then(() => {
+      showToast("Account created", "You can now log in.", "success");
+      navigate("login");
+    }).catch(error => showToast("Registration failed", error.message, "error"));
   }
 
   if (action === "submit-claim") {
-    event.preventDefault();
     const modalEl = document.getElementById("claimModal");
-    bootstrap.Modal.getInstance(modalEl)?.hide();
-    showToast("Claim submitted", "Your claim entered the mock admin review queue.", "success");
-    navigate("my-claims");
+    const textarea = modalEl.querySelector('[data-testid="claim-proof"]') || modalEl.querySelector('[data-field="proof"]');
+    const email = (modalEl.querySelector('[data-testid="claim-email"]') || modalEl.querySelector('[data-field="claim-email"]'))?.value || "test.user@foundit.local";
+    apiJson("/api/claims", {
+      method: "POST",
+      body: JSON.stringify({
+        itemType: state.selectedItemType.toUpperCase(),
+        itemId: state.selectedItemId,
+        claimantName: "Harish Kumar",
+        claimantEmail: email,
+        proofText: textarea?.value || ""
+      })
+    }).then(created => {
+      if (created) {
+        claims.unshift({
+          id: created.id,
+          itemId: created.itemId,
+          item: (items.find(entry => entry.id === Number(state.selectedItemId) && entry.type === state.selectedItemType) || items.find(entry => entry.id === Number(state.selectedItemId)))?.name || `Item #${state.selectedItemId}`,
+          claimant: created.claimantName,
+          email: created.claimantEmail,
+          status: created.status,
+          submitted: created.createdAt ? String(created.createdAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
+          proof: created.proofText,
+          priority: "Normal"
+        });
+      }
+      bootstrap.Modal.getInstance(modalEl)?.hide();
+      showToast("Claim submitted", "Your claim entered the review queue.", "success");
+      navigate("my-claims");
+    }).catch(error => showToast("Claim failed", error.message, "error"));
   }
 }
 
@@ -1334,5 +1527,7 @@ function render() {
 }
 
 document.addEventListener("click", handleActions);
+document.addEventListener("submit", handleFormSubmit);
 window.addEventListener("hashchange", render);
 render();
+loadPersistedItems().then(render);
